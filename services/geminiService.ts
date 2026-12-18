@@ -1,12 +1,28 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { GestureCommand, VisionResponse } from "../types";
 
-// Initialize Gemini
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+let aiClient: GoogleGenAI | null = null;
+
+function getClient(): GoogleGenAI | null {
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({ apiKey });
+  }
+  return aiClient;
+}
 
 export const analyzeGesture = async (base64Image: string): Promise<VisionResponse> => {
+  const ai = getClient();
+  if (!ai) {
+    return {
+      command: GestureCommand.NONE,
+      confidence: 0,
+      reasoning: "Set VITE_GEMINI_API_KEY to enable camera gesture recognition, or use the manual theme buttons below.",
+    };
+  }
+
   try {
-    // Remove header if present (data:image/jpeg;base64,)
     const cleanBase64 = base64Image.split(',')[1] || base64Image;
 
     const response = await ai.models.generateContent({
@@ -58,7 +74,7 @@ export const analyzeGesture = async (base64Image: string): Promise<VisionRespons
     });
 
     const result = JSON.parse(response.text || '{}');
-    
+
     return {
       command: result.command as GestureCommand || GestureCommand.NONE,
       confidence: result.confidence || 0,
